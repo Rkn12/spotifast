@@ -49,6 +49,10 @@ pub struct Line {
     /// When the line starts; `None` in lyrics that carry no timing.
     pub at_ms: Option<u32>,
     pub text: String,
+    /// The line in Latin letters, when it is written in another script.
+    /// Worked out after the lyrics arrive, so the cache never holds it.
+    #[serde(default, skip_serializing)]
+    pub romanized: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,6 +103,7 @@ pub fn from_spotify(json: &serde_json::Value) -> Option<Lyrics> {
             Some(Line {
                 at_ms,
                 text: text.to_string(),
+                romanized: None,
             })
         })
         .collect();
@@ -369,6 +374,7 @@ impl Record {
                 .map(|line| Line {
                     at_ms: None,
                     text: line.trim_end().to_string(),
+                    romanized: None,
                 })
                 .collect(),
             synced: false,
@@ -666,6 +672,7 @@ pub fn from_text(text: &str) -> Option<Lyrics> {
             .map(|line| Line {
                 at_ms: None,
                 text: line.trim_end().to_string(),
+                romanized: None,
             })
             .collect(),
         synced: false,
@@ -695,6 +702,7 @@ pub fn parse_lrc(text: &str) -> Vec<Line> {
             lines.push(Line {
                 at_ms: Some(at_ms),
                 text: body.to_string(),
+                romanized: None,
             });
         }
     }

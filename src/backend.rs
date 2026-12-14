@@ -4984,6 +4984,17 @@ impl Worker {
                     Err(error) => Err(error),
                 },
             };
+            // Romanized after the cache has its copy, so the cache keeps
+            // only the words. Japanese loads a dictionary the first time.
+            let result = match result {
+                Ok(Some(mut found)) => tokio::task::spawn_blocking(move || {
+                    crate::romanize::lyrics(&mut found);
+                    Ok(Some(found))
+                })
+                .await
+                .unwrap_or_else(|error| Err(format!("{error}"))),
+                other => other,
+            };
             let _ = events.send(Event::Lyrics {
                 uri: request.uri,
                 result,

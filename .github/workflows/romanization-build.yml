@@ -1,0 +1,53 @@
+name: Windows build (romanization)
+
+# Builds spotifast.exe for Windows x64 from this fork's romanization branch,
+# with the same steps as the upstream release workflow, and keeps it as a
+# downloadable artifact of the run.
+on:
+  push:
+    branches: [romanization]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: romanization-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CMAKE_GENERATOR: Ninja
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      # libprojectM (MilkDrop) reads OpenGL through GLEW; projectm-sys builds
+      # against vcpkg's static-CRT triplet, as in the release workflow.
+      - name: GLEW for libprojectM
+        run: vcpkg install glew:x64-windows-static
+      - name: MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: Swatinem/rust-cache@v2
+      - name: Romanization tests
+        run: cargo test --release --lib romanize
+      - name: Build
+        run: cargo build --release
+      - name: Check the binary starts
+        shell: pwsh
+        run: |
+          $version = (& target\release\spotifast.exe --version | Out-String).Trim()
+          if ($version -notmatch '^spotifast \d+\.\d+\.\d+') { throw "Unexpected --version output: $version" }
+          $version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spotifast-romanization-windows-x64
+          path: target/release/spotifast.exe
+          if-no-files-found: error

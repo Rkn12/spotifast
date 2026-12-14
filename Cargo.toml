@@ -171,6 +171,12 @@ protobuf = "3"
 # Reads a local file's embedded cover and lyrics. The same decoder librespot
 # already plays local files with, with the formats it enables, so nothing
 # new is built.
+# Latin letters under lyrics in other scripts (src/romanize.rs): IPADIC,
+# built into the binary, reads Japanese kanji; wana_kana spells the kana;
+# deunicode transliterates every other script letter by letter.
+lindera = { version = "7.4", default-features = false, features = ["embed-ipadic"] }
+wana_kana = "5"
+deunicode = "1.6"
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "flac"] }
 # Local playback's audio sink is this crate's own (src/sink.rs): librespot's
 # rodio backend unwraps the device open on the player thread, and a release
