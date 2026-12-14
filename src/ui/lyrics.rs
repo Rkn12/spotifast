@@ -10,11 +10,11 @@ use crate::theme::{self, Icon};
 use super::widgets;
 
 const LINE_SIZE: f32 = 19.0;
-/// A romanized line's size, against the words above it.
-const ROMANIZED_SIZE: f32 = 0.72;
-/// How much of the line's colour a romanized line keeps, so it reads as a
-/// reading aid rather than more words.
-const ROMANIZED_DIM: f32 = 0.6;
+/// The original script's size under a romanized line, against the line.
+const ORIGINAL_SIZE: f32 = 0.72;
+/// How much of the line's colour the original script under a romanized line
+/// keeps, so the Latin letters read first.
+const ORIGINAL_DIM: f32 = 0.6;
 const LINE_GAP: f32 = 10.0;
 /// The gap between lines in full screen, wider than the panel's.
 const FULLSCREEN_LINE_GAP: f32 = 27.0;
@@ -348,6 +348,13 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                 } else {
                     Sense::hover()
                 };
+                // A romanized line is read first: its Latin letters take the
+                // line's size and colour, and the original script sits under
+                // it, smaller and quieter.
+                let (text, original) = match &line.romanized {
+                    Some(latin) => (latin.as_str(), Some(text)),
+                    None => (text, None),
+                };
                 let response = if crate::bidi::is_rtl(text) {
                     let galley = crate::bidi::layout(
                         ui.painter(),
@@ -365,13 +372,18 @@ fn contents(app: &mut App, ui: &mut egui::Ui) {
                             .sense(sense),
                     )
                 };
-                // The line in Latin letters, smaller and quieter, under it.
-                let response = match &line.romanized {
-                    Some(latin) => {
-                        let latin = egui::RichText::new(latin)
-                            .font(theme::regular(LINE_SIZE * ROMANIZED_SIZE))
-                            .color(color.gamma_multiply(ROMANIZED_DIM));
-                        response.union(ui.add(egui::Label::new(latin).sense(sense)))
+                let response = match original {
+                    Some(original) => {
+                        let galley = crate::bidi::layout(
+                            ui.painter(),
+                            original,
+                            theme::regular(LINE_SIZE * ORIGINAL_SIZE),
+                            color.gamma_multiply(ORIGINAL_DIM),
+                            ui.available_width(),
+                            usize::MAX,
+                            None,
+                        );
+                        response.union(ui.add(egui::Label::new(galley).sense(sense)))
                     }
                     None => response,
                 };
@@ -1109,22 +1121,29 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
                 // Untimed words have nowhere to jump to, but a click on them
                 // is still on a line, so it must not reach the backdrop.
                 let sense = Sense::click();
+                // Romanized lines read in Latin letters first, with the
+                // original script smaller and quieter under them.
+                let (text, original) = match &line.romanized {
+                    Some(latin) => (latin.as_str(), Some(text)),
+                    None => (text, None),
+                };
                 let galley =
                     crate::bidi::layout(ui.painter(), text, font, color, wrap, usize::MAX, None);
                 let galley = scaled(galley, scale);
-                let latin = line.romanized.as_ref().map(|latin| {
-                    let latin = crate::bidi::layout(
+                let original = original.map(|original| {
+                    let original = crate::bidi::layout(
                         ui.painter(),
-                        latin,
-                        theme::regular(size * drawn * ROMANIZED_SIZE),
-                        color.gamma_multiply(ROMANIZED_DIM),
+                        original,
+                        theme::regular(size * drawn * ORIGINAL_SIZE),
+                        color.gamma_multiply(ORIGINAL_DIM),
                         wrap,
                         usize::MAX,
                         None,
                     );
-                    scaled(latin, scale)
+                    scaled(original, scale)
                 });
-                let height = galley.size().y + latin.as_ref().map_or(0.0, |latin| latin.size().y);
+                let height =
+                    galley.size().y + original.as_ref().map_or(0.0, |original| original.size().y);
                 let center = ui.cursor().top() + height * 0.5;
                 let edge = ((center - viewport.top()).min(viewport.bottom() - center)
                     / (size * 2.0))
@@ -1133,8 +1152,10 @@ fn fullscreen_contents(app: &mut App, ui: &mut egui::Ui) {
                     .scope(|ui| {
                         ui.multiply_opacity(edge * edge * (3.0 - 2.0 * edge));
                         let words = ui.add(egui::Label::new(galley).sense(sense));
-                        match latin {
-                            Some(latin) => words.union(ui.add(egui::Label::new(latin).sense(sense))),
+                        match original {
+                            Some(original) => {
+                                words.union(ui.add(egui::Label::new(original).sense(sense)))
+                            }
                             None => words,
                         }
                     })
