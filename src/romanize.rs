@@ -344,6 +344,7 @@ mod japanese {
     use lindera::dictionary::load_dictionary;
     use lindera::mode::Mode;
     use lindera::segmenter::Segmenter;
+    use wana_kana::ConvertJapanese;
 
     use super::OnceLock;
 
@@ -372,10 +373,10 @@ mod japanese {
 
     fn romanize_part(part: &str) -> String {
         let Some(segmenter) = segmenter() else {
-            return wana_kana::to_romaji::to_romaji(part);
+            return part.to_romaji();
         };
         let Ok(mut tokens) = segmenter.segment(Cow::Borrowed(part)) else {
-            return wana_kana::to_romaji::to_romaji(part);
+            return part.to_romaji();
         };
         // Words, each a run of kana: an ending, an auxiliary or a small っ
         // joins the word before it, so 飲んだ is "nonda" and 見て is "mite".
@@ -412,7 +413,7 @@ mod japanese {
         }
         words
             .iter()
-            .map(|word| wana_kana::to_romaji::to_romaji(word))
+            .map(|word| word.as_str().to_romaji())
             .collect::<Vec<_>>()
             .join(" ")
     }
