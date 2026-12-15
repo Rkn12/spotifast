@@ -371,6 +371,207 @@ mod japanese {
             .join(" ")
     }
 
+    struct Word {
+        surface: String,
+        pos: String,
+        sub: String,
+        reading: String,
+    }
+
+    impl Word {
+        fn is_number(&self) -> bool {
+            self.sub == "数"
+                || (!self.surface.is_empty() && self.surface.chars().all(|c| c.is_numeric()))
+        }
+    }
+
+    /// Words IPADIC splits, or leaves without a reading, and so misreads.
+    fn irregular(surface: &str) -> Option<&'static str> {
+        Some(match surface {
+            "一人" => "ヒトリ",
+            "二人" => "フタリ",
+            "四人" => "ヨニン",
+            "二日" => "フツカ",
+            "三日" => "ミッカ",
+            "四日" => "ヨッカ",
+            "五日" => "イツカ",
+            "六日" => "ムイカ",
+            "七日" => "ナノカ",
+            "八日" => "ヨウカ",
+            "九日" => "ココノカ",
+            "十日" => "トオカ",
+            "二十日" => "ハツカ",
+            "二十歳" => "ハタチ",
+            "四年" => "ヨネン",
+            "四時" => "ヨジ",
+            "七時" => "シチジ",
+            "九時" => "クジ",
+            "一握り" => "ヒトニギリ",
+            "一回転" => "イッカイテン",
+            "僕等" => "ボクラ",
+            "俺等" => "オレラ",
+            "君等" => "キミラ",
+            "彼等" => "カレラ",
+            "其処" => "ソコ",
+            _ => return None,
+        })
+    }
+
+    /// A single digit as its kanji, so 2人 reads like 二人.
+    fn kanji_digit(surface: &str) -> &str {
+        match surface {
+            "1" | "１" => "一",
+            "2" | "２" => "二",
+            "3" | "３" => "三",
+            "4" | "４" => "四",
+            "5" | "５" => "五",
+            "6" | "６" => "六",
+            "7" | "７" => "七",
+            "8" | "８" => "八",
+            "9" | "９" => "九",
+            other => other,
+        }
+    }
+
+    /// ハ行 with its first kana turned into バ行 or パ行.
+    fn voiced(reading: &str, half: bool) -> String {
+        let mut chars = reading.chars();
+        let first = match (chars.next(), half) {
+            (Some('ハ'), false) => 'バ',
+            (Some('ヒ'), false) => 'ビ',
+            (Some('フ'), false) => 'ブ',
+            (Some('ヘ'), false) => 'ベ',
+            (Some('ホ'), false) => 'ボ',
+            (Some('ハ'), true) => 'パ',
+            (Some('ヒ'), true) => 'ピ',
+            (Some('フ'), true) => 'プ',
+            (Some('ヘ'), true) => 'ペ',
+            (Some('ホ'), true) => 'ポ',
+            _ => return reading.to_string(),
+        };
+        std::iter::once(first).chain(chars).collect()
+    }
+
+    /// A number and its counter, where saying them together changes either:
+    /// 一回 is "ikkai", 三本 "sanbon". `None` when both keep their reading.
+    fn counted(number: &str, counter: &str, reading: &str) -> Option<String> {
+        if counter == "月" {
+            let number = match number {
+                "一" => "イチ",
+                "二" => "ニ",
+                "三" => "サン",
+                "四" => "シ",
+                "五" => "ゴ",
+                "六" => "ロク",
+                "七" => "シチ",
+                "八" => "ハチ",
+                "九" => "ク",
+                "十" => "ジュウ",
+                "何" => "ナン",
+                digits => digits,
+            };
+            return Some(format!("{number}ガツ"));
+        }
+        if !matches!(
+            counter,
+            "回" | "個" | "階" | "曲" | "件" | "軒" | "冊" | "歳" | "才" | "週" | "週間" | "秒"
+                | "章" | "隻" | "足" | "通" | "点" | "滴" | "頭" | "本" | "匹" | "杯" | "票"
+                | "遍" | "歩" | "分" | "泊" | "発" | "拍" | "百" | "千"
+        ) {
+            return None;
+        }
+        let first = reading.chars().next()?;
+        let k = matches!(first, 'カ' | 'キ' | 'ク' | 'ケ' | 'コ');
+        let s_or_t = matches!(
+            first,
+            'サ' | 'シ' | 'ス' | 'セ' | 'ソ' | 'タ' | 'チ' | 'ツ' | 'テ' | 'ト'
+        );
+        let h = matches!(first, 'ハ' | 'ヒ' | 'フ' | 'ヘ' | 'ホ');
+        let short = match number {
+            "一" if k || s_or_t || h => "イッ",
+            "八" if k || s_or_t || h => "ハッ",
+            "十" if k || s_or_t || h => "ジュッ",
+            "六" if k || h => "ロッ",
+            "百" if k || h => "ヒャッ",
+            "三" | "何" | "千" => {
+                let number = match number {
+                    "三" => "サン",
+                    "何" => "ナン",
+                    _ => "セン",
+                };
+                return match counter {
+                    "千" => Some(format!("{number}ゼン")),
+                    "本" | "匹" | "杯" | "票" | "遍" | "百" => {
+                        Some(format!("{number}{}", voiced(reading, false)))
+                    }
+                    _ if h => Some(format!("{number}{}", voiced(reading, true))),
+                    _ => None,
+                };
+            }
+            _ => return None,
+        };
+        Some(format!("{short}{}", voiced(reading, true)))
+    }
+
+    /// Joins the words IPADIC splits but speech does not.
+    fn rejoin(words: Vec<Word>) -> Vec<Word> {
+        let mut out: Vec<Word> = Vec::with_capacity(words.len());
+        let mut at = 0;
+        'words: while at < words.len() {
+            let word = &words[at];
+            let after_number = at > 0 && words[at - 1].is_number();
+            // 十二人 is "juuninin", so these never start inside a number.
+            if !after_number {
+                for len in (1..=3).rev() {
+                    let Some(run) = words.get(at..at + len) else {
+                        continue;
+                    };
+                    let surface: String =
+                        run.iter().map(|word| kanji_digit(&word.surface)).collect();
+                    if let Some(reading) = irregular(&surface) {
+                        out.push(Word {
+                            surface,
+                            pos: "名詞".to_string(),
+                            sub: "一般".to_string(),
+                            reading: reading.to_string(),
+                        });
+                        at += len;
+                        continue 'words;
+                    }
+                }
+            }
+            if word.is_number()
+                && let Some(next) = words.get(at + 1)
+                && let Some(reading) =
+                    counted(kanji_digit(&word.surface), &next.surface, &next.reading)
+            {
+                let sub = if next.is_number() {
+                    "数"
+                } else if after_number {
+                    "接尾"
+                } else {
+                    "一般"
+                };
+                out.push(Word {
+                    surface: format!("{}{}", word.surface, next.surface),
+                    pos: "名詞".to_string(),
+                    sub: sub.to_string(),
+                    reading,
+                });
+                at += 2;
+                continue;
+            }
+            out.push(Word {
+                surface: word.surface.clone(),
+                pos: word.pos.clone(),
+                sub: word.sub.clone(),
+                reading: word.reading.clone(),
+            });
+            at += 1;
+        }
+        out
+    }
+
     fn romanize_part(part: &str) -> String {
         let Some(segmenter) = segmenter() else {
             return part.to_romaji();
@@ -378,35 +579,48 @@ mod japanese {
         let Ok(mut tokens) = segmenter.segment(Cow::Borrowed(part)) else {
             return part.to_romaji();
         };
+        let tokens = tokens
+            .iter_mut()
+            .map(|token| {
+                let surface = token.surface.to_string();
+                let details = token.details();
+                let detail = |index: usize| details.get(index).copied().unwrap_or("*");
+                let reading = match (detail(0), surface.as_str()) {
+                    ("助詞", "は") => "ワ".to_string(),
+                    ("助詞", "へ") => "エ".to_string(),
+                    _ => match detail(7) {
+                        "*" | "" => surface.clone(),
+                        reading => reading.to_string(),
+                    },
+                };
+                Word {
+                    pos: detail(0).to_string(),
+                    sub: detail(1).to_string(),
+                    reading,
+                    surface,
+                }
+            })
+            .collect();
         // Words, each a run of kana: an ending, an auxiliary or a small っ
         // joins the word before it, so 飲んだ is "nonda" and 見て is "mite".
         let mut words: Vec<String> = Vec::new();
         let mut join_next = false;
         let mut before = String::new();
-        for token in tokens.iter_mut() {
-            let surface = token.surface.to_string();
-            let details = token.details();
-            let pos = details.first().copied().unwrap_or("*");
-            let sub = details.get(1).copied().unwrap_or("*");
+        let mut before_number = false;
+        for token in rejoin(tokens) {
             // だ after a noun is its own word: 大好きだった is "daisuki datta".
             let after_verb = matches!(before.as_str(), "動詞" | "形容詞" | "助動詞");
-            let reading = match (pos, surface.as_str()) {
-                ("助詞", "は") => "ワ".to_string(),
-                ("助詞", "へ") => "エ".to_string(),
-                _ => details
-                    .get(7)
-                    .filter(|reading| **reading != "*" && !reading.is_empty())
-                    .map_or_else(|| surface.clone(), |reading| (*reading).to_string()),
-            };
             let attaches = join_next
-                || ((pos == "助動詞" || sub == "接続助詞") && after_verb)
-                || sub == "接尾"
-                || pos == "記号";
+                || ((token.pos == "助動詞" || token.sub == "接続助詞") && after_verb)
+                || token.sub == "接尾"
+                || token.pos == "記号"
+                || (token.sub == "数" && before_number);
+            before_number = token.is_number();
             match words.last_mut() {
-                Some(word) if attaches => word.push_str(&reading),
-                _ => words.push(reading),
+                Some(word) if attaches => word.push_str(&token.reading),
+                _ => words.push(token.reading),
             }
-            before = pos.to_string();
+            before = token.pos;
             join_next = words
                 .last()
                 .is_some_and(|word| word.ends_with('ッ') || word.ends_with('っ'));
@@ -494,6 +708,30 @@ mod tests {
             line_text("ありがとう、さよなら yeah", true).as_deref(),
             Some("arigatou, sayonara yeah")
         );
+    }
+
+    #[test]
+    fn japanese_numbers_read_as_they_are_said() {
+        for (words, latin) in [
+            ("二人", "futari"),
+            ("二人で", "futari de"),
+            ("一人", "hitori"),
+            ("2人", "futari"),
+            ("三人", "sannin"),
+            ("十二人", "juuninin"),
+            ("もう一回", "mou ikkai"),
+            ("一歩", "ippo"),
+            ("三本", "sanbon"),
+            ("六回", "rokkai"),
+            ("二日", "futsuka"),
+            ("二十歳", "hatachi"),
+            ("八月", "hachigatsu"),
+            ("三百年", "sanbyakunen"),
+            ("千年", "sennen"),
+            ("一度", "ichido"),
+        ] {
+            assert_eq!(line_text(words, true).as_deref(), Some(latin), "{words}");
+        }
     }
 
     #[test]
