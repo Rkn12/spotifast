@@ -2,10 +2,27 @@ use std::path::Path;
 
 pub const LEVELS: [u8; 4] = [2, 3, 4, 5];
 
+/// Centre frequencies of the six equalizer bands, in hertz, low to high.
+pub const EQ_BANDS_HZ: [f32; 6] = [60.0, 150.0, 400.0, 1_000.0, 2_400.0, 15_000.0];
+
+/// Gain limit of each equalizer band, in decibels, in either direction.
+pub const EQ_RANGE_DB: f32 = 12.0;
+
+/// Spotify's own equalizer state, as stored in its prefs file.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Equalizer {
+    /// Whether the equalizer is switched on.
+    pub on: bool,
+    /// Gain of each band in decibels, in the order of `EQ_BANDS_HZ`.
+    pub bands_db: [f32; 6],
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Prefs {
     pub quality: Option<u8>,
     pub normalize: bool,
+    /// `None` where Spotifast does its own equalizing, which writes no equalizer keys.
+    pub equalizer: Option<Equalizer>,
 }
 
 impl Default for Prefs {
@@ -13,22 +30,41 @@ impl Default for Prefs {
         Self {
             quality: None,
             normalize: true,
+            equalizer: None,
         }
     }
 }
 
 impl Prefs {
-    fn entries(&self) -> [(&'static str, Option<String>); 3] {
+    fn entries(&self) -> [(&'static str, Option<String>); 10] {
         let quality = self
             .quality
             .filter(|level| LEVELS.contains(level))
             .map(|level| level.to_string());
+        let equalizer = self.equalizer;
+        let gain = |band: usize| equalizer.map(|eq| stored_gain(eq.bands_db[band]).to_string());
         [
             ("audio.play_bitrate_enumeration", quality.clone()),
             ("audio.play_bitrate_non_metered_enumeration", quality),
             ("audio.normalize_v2", Some(self.normalize.to_string())),
+            ("audio.equalizer_v2", equalizer.map(|eq| eq.on.to_string())),
+            ("audio.equalizer.low_shelf_gain_v2", gain(0)),
+            ("audio.equalizer.low_peak_gain_v2", gain(1)),
+            ("audio.equalizer.low_mid_peak_gain_v2", gain(2)),
+            ("audio.equalizer.high_mid_peak_gain_v2", gain(3)),
+            ("audio.equalizer.high_peak_gain_v2", gain(4)),
+            ("audio.equalizer.high_shelf_gain_v2", gain(5)),
         ]
     }
+}
+
+/// Converts a gain in decibels to Spotify's signed fraction of `i32::MAX`, full scale being `EQ_RANGE_DB`.
+fn stored_gain(db: f32) -> i32 {
+    if !db.is_finite() {
+        return 0;
+    }
+    let db = f64::from(db.clamp(-EQ_RANGE_DB, EQ_RANGE_DB));
+    (db / f64::from(EQ_RANGE_DB) * f64::from(i32::MAX)).round() as i32
 }
 
 pub fn apply(data: &Path, prefs: &Prefs) {
@@ -259,6 +295,7 @@ mod tests {
         let lossless = Prefs {
             quality: Some(5),
             normalize: false,
+            equalizer: None,
         };
         let written = with_prefs(text, &lossless);
         assert!(written.starts_with("app.locale=\"en\"\naudio.gapless_migrated_to_ps=true\n"));
@@ -269,5 +306,45 @@ mod tests {
         let default = with_prefs(&written, &Prefs::default());
         assert!(!default.contains("play_bitrate"));
         assert!(default.contains("audio.normalize_v2=true\n"));
+    }
+
+    #[test]
+    fn equalizer_keys_are_written_once_and_removed_by_default() {
+        assert_eq!(stored_gain(12.0), 2_147_483_647);
+        assert_eq!(stored_gain(-12.0), -2_147_483_647);
+        assert_eq!(stored_gain(0.0), 0);
+        assert_eq!(stored_gain(f32::NAN), 0);
+        assert!((stored_gain(6.7) - 1_199_011_703).abs() < 100);
+
+        let text = "app.locale=\"en\"\naudio.equalizer_v2=false\n";
+        let on = Prefs {
+            quality: None,
+            normalize: true,
+            equalizer: Some(Equalizer {
+                on: true,
+                bands_db: [6.7, 0.0, 0.0, 0.0, 0.0, -12.0],
+            }),
+        };
+        let written = with_prefs(text, &on);
+        assert!(written.starts_with("app.locale=\"en\"\n"));
+        assert_eq!(written.matches("audio.equalizer").count(), 7);
+        assert_eq!(written.matches("audio.equalizer_v2=true\n").count(), 1);
+        let low = format!("audio.equalizer.low_shelf_gain_v2={}\n", stored_gain(6.7));
+        assert!(written.contains(&low));
+        assert!(written.contains("audio.equalizer.high_shelf_gain_v2=-2147483647\n"));
+        assert_eq!(with_prefs(&written, &on), written);
+
+        let off = Prefs {
+            equalizer: Some(Equalizer {
+                on: false,
+                bands_db: [0.0; 6],
+            }),
+            ..Prefs::default()
+        };
+        assert!(with_prefs("", &off).contains("audio.equalizer_v2=false\n"));
+
+        let default = with_prefs(&written, &Prefs::default());
+        assert!(!default.contains("equalizer"));
+        assert!(default.contains("app.locale=\"en\"\n"));
     }
 }

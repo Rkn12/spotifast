@@ -73,7 +73,10 @@ pub(super) fn show(app: &mut App, view: &mut View, now: Option<&NowPlaying>, foc
         app.actions.push(Action::ToggleWinampEq);
     }
 
-    let settings = current(app);
+    // While Soloist plays, this equalizer does not reach it: show it off.
+    let soloist = app.soloist_equalizer_available();
+    let mut settings = current(app);
+    settings.on &= !soloist;
     let (normal, pressed) = if settings.on {
         (sprites::EQ_ON_ON, sprites::EQ_ON_ON_PRESSED)
     } else {
@@ -119,6 +122,23 @@ pub(super) fn show(app: &mut App, view: &mut View, now: Option<&NowPlaying>, foc
         if let Some(value) = slider(view, area, &format!("eq-band-{band}"), fraction(gain_db)) {
             app.actions.push(Action::SetEqBand(band, decibels(value)));
         }
+    }
+    if soloist {
+        // Drawn last so it takes the pointer and blocks every control below the title bar.
+        let body = Area::new(
+            0,
+            layout::EQ_TITLE_BAR.height,
+            layout::WINDOW_WIDTH,
+            layout::EQ_HEIGHT - layout::EQ_TITLE_BAR.height,
+        );
+        view.interact(body, "eq-soloist", Sense::click_and_drag())
+            .on_hover_text(
+                gettext(
+                    app.locale,
+                    "This equalizer does not affect Soloist. Use the one in Settings instead.",
+                )
+                .as_ref(),
+            );
     }
 }
 

@@ -756,7 +756,11 @@ existing user files are preserved. Selecting Dark or Light is sufficient to stop
 `soloist_enabled` preference defaults to false. `soloist_quality` is `null` for
 Spotify's default, or 2, 3, 4 or 5 for Normal, High, Very high or Lossless;
 `soloist_normalize` defaults to true. Both reach Soloist through its own
-preference files before each start. Its personal key lives in the
+preference files before each start. `soloist_eq_on` turns on Soloist's own
+six-band equalizer on Windows and defaults to false. `soloist_eq_bands_db`
+holds its six gains in dB, from 60 Hz to 15 kHz, each from -12 to 12 and
+defaulting to all 0. Spotifast writes them to Soloist's preference files before
+each start, and a change restarts Soloist. Its personal key lives in the
 system credential store, never in settings. Under the state directory,
 `soloist/builds/` holds downloaded executables, license notices and build
 records; `soloist/accounts/` holds private, account-scoped pairing state and a

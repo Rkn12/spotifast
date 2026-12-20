@@ -2352,6 +2352,75 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         });
     }
 
+    let soloist_eq_rows = [
+        RowText::new(
+            equalizer.clone(),
+            gettext(
+                locale,
+                "Soloist's own six-band equalizer. Each change restarts Soloist, so the music pauses briefly.",
+            ),
+        ),
+        RowText::new(
+            format!("{} dB", gettext(locale, "Bands")),
+            gettext(locale, "Reset"),
+        ),
+    ];
+    if app.soloist_equalizer_available() && section_matches(&needle, &equalizer, &soloist_eq_rows)
+    {
+        any_visible = true;
+        section(ui, &palette, &equalizer, |ui| {
+            let mut on = app.settings.soloist_eq_on;
+            filtered_row(
+                ui,
+                &palette,
+                &needle,
+                &equalizer,
+                &soloist_eq_rows[0],
+                |ui| {
+                    if widgets::switch(ui, &palette, &equalizer, &mut on).changed() {
+                        app.settings.soloist_eq_on = on;
+                        soloist_eq_changed(app, true);
+                    }
+                },
+            );
+            if soloist_eq_rows[1].matches(&needle, &equalizer) {
+                let eq_on = app.settings.soloist_eq_on;
+                let mut changed = false;
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 14.0;
+                    for (band, hz) in crate::soloist::quality::EQ_BANDS_HZ.iter().enumerate() {
+                        // The 2.4 kHz band reads as "2.4K", not the rounded "2K".
+                        let label = if (*hz - 2400.0).abs() < 0.5 {
+                            "2.4K".to_string()
+                        } else {
+                            hertz(*hz)
+                        };
+                        if eq_slider(
+                            ui,
+                            &palette,
+                            &label,
+                            &mut app.settings.soloist_eq_bands_db[band],
+                            eq_on,
+                        ) {
+                            changed = true;
+                        }
+                    }
+                });
+                ui.add_space(10.0);
+                if theme::soft_button(ui, &palette, None, &gettext(locale, "Reset"), false)
+                    .clicked()
+                    && app.settings.soloist_eq_bands_db.iter().any(|db| *db != 0.0)
+                {
+                    app.settings.soloist_eq_bands_db = [0.0; 6];
+                    changed = true;
+                }
+                if changed {
+                    soloist_eq_changed(app, eq_on);
+                }
+            }
+        });
+    }
+
     let storage = gettext(locale, "Storage");
     let mut storage_rows = [
         RowText::new(
@@ -2796,6 +2865,15 @@ fn language_picker(app: &mut App, ui: &mut egui::Ui) {
         info.current_text_value = Some(selected.to_string());
         info
     });
+}
+
+/// Tells Soloist that its preferences changed. A restart applies them; a
+/// band moved while Soloist's equalizer is off only saves the settings.
+fn soloist_eq_changed(app: &mut App, restart: bool) {
+    if restart {
+        app.soloist_prefs_changed = Some(std::time::Instant::now());
+    }
+    app.actions.push(Action::SettingsChanged);
 }
 
 fn hertz(hz: f32) -> String {

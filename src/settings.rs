@@ -268,6 +268,10 @@ pub struct Settings {
     pub soloist_quality: Option<u8>,
     /// Let Soloist normalize the volume of each song.
     pub soloist_normalize: bool,
+    /// Soloist's own six-band equalizer, used on Windows.
+    pub soloist_eq_on: bool,
+    /// Its gains in decibels, 60 Hz to 15 kHz.
+    pub soloist_eq_bands_db: [f32; 6],
     /// The Spotify Connect name other devices see.
     pub device_name: String,
     /// 96, 160, or 320 kbps.
@@ -506,6 +510,8 @@ impl Default for Settings {
             soloist_enabled: false,
             soloist_quality: None,
             soloist_normalize: true,
+            soloist_eq_on: false,
+            soloist_eq_bands_db: [0.0; 6],
             device_name: "Spotifast".to_string(),
             bitrate: 320,
             normalisation: false,

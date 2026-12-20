@@ -36,8 +36,8 @@ jobs:
         with:
           arch: x64
       - uses: Swatinem/rust-cache@v2
-      - name: Romanization tests
-        run: cargo test --release --lib romanize
+      - name: Romanization and Soloist equalizer tests
+        run: cargo test --release --lib -- romanize soloist::quality soloist_equalizer soloist_mode_hides routed_soloist
       - name: Build
         run: cargo build --release
       - name: Check the binary starts

@@ -169,6 +169,16 @@ account that includes it. Soloist logs a normalization mode and gain for every
 song even with normalization off; its output is then unscaled. Autoplay,
 gapless playback and crossfade are not exposed.
 
+On Windows, **Settings → Equalizer** offers an equalizer for
+Soloist itself: six bands from 60 Hz to 15 kHz, each from -12 to 12 dB.
+Before each start Spotifast writes it to
+`audio.equalizer_v2` and the `audio.equalizer.*_gain_v2` keys in the same
+preference files. This is specific to this fork and undocumented by Spotify,
+so it may stop working in a Soloist update. A change restarts Soloist, as the
+other settings do. The mini player's ten-band equalizer and its presets do not
+apply to Soloist, so the mini player's is shown off and locked while Soloist is
+enabled.
+
 The badge in the player bar shows the codec Soloist reports for the playing
 song with its bit depth and sample rate, such as `FLAC 24/44.1`, or the
 bitrate for a lossy stream, such as `Vorbis 160`. Lossless shows in the accent
@@ -316,7 +326,9 @@ restarts it.
 
 On Windows, WASAPI captures only the owned Soloist process and its children
 for the spectrum, oscilloscope and MilkDrop. It does not change the audio
-output, so Soloist EQ remains unavailable. Capture failure leaves playback
+output, so the ten-band equalizer does not reach Soloist. Soloist has its own
+six-band equalizer in Settings, written to its preference files as described
+under playback limits. Capture failure leaves playback
 running. No virtual driver is installed on either platform and no captured
 audio is saved. The Mac playback path keeps the tap's sample rate; only the
 visualization copy is resampled.

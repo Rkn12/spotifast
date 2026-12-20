@@ -2132,6 +2132,12 @@ impl App {
         crate::soloist::quality::Prefs {
             quality: self.settings.soloist_quality,
             normalize: self.settings.soloist_normalize,
+            equalizer: self.soloist_equalizer_available().then_some(
+                crate::soloist::quality::Equalizer {
+                    on: self.settings.soloist_eq_on,
+                    bands_db: self.settings.soloist_eq_bands_db,
+                },
+            ),
         }
     }
 
@@ -2154,6 +2160,12 @@ impl App {
     /// The built-in sink or an audible processing route from our Soloist child.
     pub fn audio_processing_available(&self) -> bool {
         !self.settings.soloist_enabled || (self.soloist_audio && !cfg!(target_os = "windows"))
+    }
+
+    /// Windows cannot process Soloist's sound, so the equalizer there is
+    /// Soloist's own, set through its preferences file.
+    pub fn soloist_equalizer_available(&self) -> bool {
+        self.settings.soloist_enabled && cfg!(target_os = "windows")
     }
 
     /// Windows process capture can observe audio without processing its output.
@@ -25857,6 +25869,26 @@ mod tests {
             }
             app.backend.shutdown();
         }
+    }
+
+    /// The equalizer reaches Soloist's preferences only on Windows, and only
+    /// while Soloist is enabled.
+    #[test]
+    fn soloist_equalizer_reaches_its_preferences_only_on_windows() {
+        let (_ctx, mut app) = listening_on_soloist("soloist-equalizer-prefs");
+        app.settings.soloist_eq_on = true;
+        app.settings.soloist_eq_bands_db[0] = 6.0;
+        let equalizer = app.soloist_prefs().equalizer;
+        if cfg!(target_os = "windows") {
+            let equalizer = equalizer.expect("Windows sends the equalizer");
+            assert!(equalizer.on);
+            assert_eq!(equalizer.bands_db[0], 6.0);
+        } else {
+            assert!(equalizer.is_none());
+        }
+        app.settings.soloist_enabled = false;
+        assert!(app.soloist_prefs().equalizer.is_none());
+        app.backend.shutdown();
     }
 
     /// The formats a stopped Soloist reported must not label the next one's
