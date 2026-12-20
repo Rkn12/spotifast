@@ -1,17 +1,17 @@
 # Spotifast Romanized
 
-A personal fork of [Spotifast](https://github.com/crmne/spotifast) that shows
+My personal fork of Spotifast, a Spotify client, that shows
 song lyrics in Latin letters, for people who can't read kana, kanji or hangul.
 
 > [!IMPORTANT]
-> **Unofficial personal project.** This fork is not affiliated with, endorsed
+> **This is purely a personal project.** It is not affiliated with, endorsed
 > by, or supported by the official Spotifast project or its author, nor by
 > Spotify. I make it for my own use and share it as is, with no warranty and no
-> promise of support or updates. For the official app, go to
-> [spotifast.rocks](https://spotifast.rocks/).
+> promise of support or updates.
 >
-> **Proyek pribadi, bukan rilis resmi.** Fork ini tidak berafiliasi dengan
-> Spotifast resmi maupun Spotify, dan dibuat hanya untuk keperluan pribadi.
+> **Ini murni proyek pribadi, bukan rilis resmi.** Fork ini tidak berafiliasi
+> dengan Spotifast resmi maupun Spotify, dan dibuat hanya untuk keperluan
+> pribadi.
 
 ## What this fork changes
 
@@ -64,13 +64,12 @@ replace this version. This build shares its sign-in, settings and cache with an
 official Spotifast on the same computer.
 
 Playback needs Spotify Premium. Signing in and everything else work as in the
-[official guide](https://spotifast.rocks/getting-started/).
+[getting started guide](docs/_guide/getting-started.md).
 
 ## Build from source
 
 Install what the
-[official build guide](https://spotifast.rocks/getting-started/#build-from-source)
-lists, then:
+[build guide](docs/_guide/getting-started.md#build-from-source) lists, then:
 
 ```sh
 git clone -b romanization https://github.com/Rkn12/spotifast.git
@@ -85,8 +84,10 @@ they also happen in the official app.
 
 ## Credits and license
 
-Spotifast is made by [Carmine Paolino](https://github.com/crmne) and its
-contributors, and nearly all of the code here is theirs. Romanization uses
+This fork is based on [Spotifast](https://github.com/crmne/spotifast)
+([spotifast.rocks](https://spotifast.rocks/)) by
+[Carmine Paolino](https://github.com/crmne) and its contributors, and nearly
+all of the code here is theirs. Romanization uses
 [Lindera](https://github.com/lindera/lindera) with the IPADIC dictionary,
 [wana_kana](https://crates.io/crates/wana_kana) and
 [deunicode](https://crates.io/crates/deunicode).
