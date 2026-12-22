@@ -52,12 +52,13 @@ Everything else comes from Spotifast 0.18.0.
 
 ## Download
 
-1. Open the [latest builds](https://github.com/Rkn12/spotifast/actions/workflows/romanization-build.yml?query=branch%3Aromanization+is%3Asuccess)
-   and pick the newest one. You need to be signed in to GitHub.
-2. Under **Artifacts**, download `spotifast-romanization-windows-x64` and
-   unzip it. GitHub deletes artifacts after a while.
-3. Close any running Spotifast, including in the tray, then open
+1. Get the ZIP from the
+   [latest release](https://github.com/Rkn12/spotifast/releases/latest) and
+   unzip it.
+2. Close any running Spotifast, including in the tray, then open
    `spotifast.exe`.
+
+The app is not code-signed, so Windows may show a warning the first time.
 
 Turn off **Update automatically** in Settings, or an official release can
 replace this version. This build shares its sign-in, settings and cache with an
